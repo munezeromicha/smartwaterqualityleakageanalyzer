@@ -1,5 +1,85 @@
 import { motion } from 'framer-motion';
-import { Droplets, Activity, Eye, Waves, Cpu, Database, Server, Cog } from 'lucide-react';
+import { Droplets, Activity, Eye, Waves, Cpu, Database, Server, Cog, BookOpen, Target, Package, Box, Code, Wallet, ListOrdered } from 'lucide-react';
+import { Link } from 'react-router-dom';
+
+const overviewSections = [
+  {
+    title: 'Introduction',
+    icon: BookOpen,
+    content: `Access to clean and safe drinking water is one of the most important public health priorities. Water distributed through municipal pipelines must meet specific safety standards to protect people from diseases and contamination.
+
+The system addresses two major problems:
+
+**1. Water contamination** — when harmful substances affect water quality (measured by pH, TDS, and turbidity).
+
+**2. Water leakage** — leading to significant water loss in pipelines (detected via flow sensors).
+
+This project proposes a **Smart Water Quality and Leakage Analyzer**: an IoT-based monitoring system that continuously monitors water quality and detects pipeline leaks automatically. It uses sensors, microcontrollers, and communication technologies to analyze water conditions in real time and send alerts when abnormal conditions are detected.`,
+  },
+  {
+    title: 'Expected Results',
+    icon: Target,
+    content: `The project is designed to achieve:
+
+• **Continuous monitoring** of water quality (pH, TDS, turbidity, flow)
+• **Early detection** of water contamination
+• **Detection of water leakage** in pipelines
+• **Reduction of non-revenue water** losses
+• **Improvement of public water safety**`,
+  },
+  {
+    title: 'Final Project Output',
+    icon: Package,
+    content: `The final implementation includes:
+
+• **A working IoT-based water monitoring device** — sensors and microcontroller deployed at the pipeline or tank
+• **A real-time monitoring dashboard** — web interface (this application) for administrators to view live data and alerts
+• **An automatic leak detection and protection system** — solenoid valve shut-off and alerts to reduce water loss and protect infrastructure`,
+  },
+  {
+    title: 'Hardware Requirements',
+    icon: Box,
+    content: `**Microcontroller (e.g. ESP32)** — 20,000–35,000 RWF. Reads sensors, processes data, sends data via WiFi, controls solenoid valve.
+
+**pH Sensor (e.g. DFRobot pH Kit)** — 80,000–120,000 RWF. Measures acidity/alkalinity; detects chemical contamination; ensures pH within safe limits (e.g. 6.5–8.5).
+
+**TDS Sensor (e.g. Gravity Analog TDS)** — 25,000–40,000 RWF. Measures Total Dissolved Solids (ppm); detects dissolved minerals and impurities.
+
+**Turbidity Sensor (e.g. SEN0189)** — 20,000–35,000 RWF. Measures cloudiness/clarity (NTU); detects dirty or suspended particles.
+
+**Water Flow Sensor (e.g. YF-S201)** — 10,000–20,000 RWF per unit. Monitors flow rate; detects abnormal flow indicating leakage.
+
+**Solenoid Valve (e.g. 12V Water Valve)** — 20,000–35,000 RWF. Automatically shuts off water during pipe bursts to prevent excessive loss.
+
+**Relay Module (e.g. 5V Relay)** — 5,000–10,000 RWF. Allows microcontroller to safely control the solenoid valve.
+
+**GSM Module (e.g. SIM800L)** — 15,000–25,000 RWF. Optional; for SMS alerts and remote data when WiFi is not available.
+
+**Power Supply (e.g. 12V 10A adapter, battery, or solar)** — 10,000–20,000 RWF.`,
+  },
+  {
+    title: 'Software Requirements',
+    icon: Code,
+    content: `**Programming the device**
+• Arduino IDE with C/C++ to write firmware for the microcontroller and sensors.
+
+**Monitoring dashboard (this app)**
+• React (frontend), Node.js (backend), Firebase or similar (cloud database and real-time storage), or other IoT dashboard platforms — to display water quality metrics, alerts, and system status in real time.`,
+  },
+  {
+    title: 'Development Process',
+    icon: ListOrdered,
+    content: `**Step 1: Hardware setup** — Install sensors in the water pipeline or tank; connect them to the ESP32 (or similar) microcontroller.
+
+**Step 2: Sensor calibration** — Calibrate pH, turbidity, and TDS sensors so readings are accurate and reliable.
+
+**Step 3: Data processing** — Microcontroller reads sensor values and compares them to safety limits (e.g. pH < 6 → contamination alert; turbidity above limit → dirty water; sudden flow change → possible leakage).
+
+**Step 4: Alert system** — When abnormal conditions are detected, send alerts via SMS, dashboard, or mobile app to administrators.
+
+**Step 5: Automatic valve control** — On pipe burst or major leakage, activate the solenoid valve to shut off the water supply and limit damage.`,
+  },
+];
 
 const sections = [
   {
@@ -160,16 +240,102 @@ def predict(data: SensorInput):
         "valve_action": "close" if prediction == 2 else "open"
     }`;
 
+const budgetRows = [
+  { component: 'ESP32', qty: 1, price: '30,000' },
+  { component: 'pH Sensor', qty: 1, price: '100,000' },
+  { component: 'TDS Sensor', qty: 1, price: '35,000' },
+  { component: 'Turbidity Sensor', qty: 1, price: '30,000' },
+  { component: 'Flow Sensors', qty: 2, price: '30,000' },
+  { component: 'Solenoid Valve', qty: 1, price: '30,000' },
+  { component: 'Relay Module', qty: 1, price: '8,000' },
+  { component: 'GSM Module', qty: 1, price: '20,000' },
+  { component: 'Power Supply', qty: 1, price: '15,000' },
+  { component: 'Pipes and Wiring', qty: '—', price: '20,000' },
+];
+
 export default function Documentation() {
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-6 space-y-8 max-w-4xl">
-        <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-          <h1 className="text-2xl md:text-3xl font-bold gradient-text-water">Project Documentation</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Smart Water Quality & Leakage Analyzer — Technical Reference
-          </p>
+        <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-bold gradient-text-water">Project Documentation</h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Smart Water Quality & Leakage Analyzer — Overview, hardware, budget & technical reference
+            </p>
+          </div>
+          <Link to="/dashboard" className="text-sm text-primary hover:underline shrink-0">Go to Dashboard →</Link>
         </motion.div>
+
+        {/* Overview sections for clients and stakeholders */}
+        {overviewSections.map((section, i) => {
+          const Icon = section.icon;
+          return (
+            <motion.section
+              key={section.title}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.05 }}
+              className="glass-card rounded-xl p-6"
+            >
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2 rounded-lg bg-primary/10">
+                  <Icon className="h-5 w-5 text-primary" />
+                </div>
+                <h2 className="text-xl font-bold text-foreground">{section.title}</h2>
+              </div>
+              <div className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+                {section.content.split('**').map((part, j) =>
+                  j % 2 === 1 ? (
+                    <strong key={j} className="text-foreground">{part}</strong>
+                  ) : (
+                    <span key={j}>{part}</span>
+                  )
+                )}
+              </div>
+            </motion.section>
+          );
+        })}
+
+        {/* Budget table */}
+        <motion.section
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.25 }}
+          className="glass-card rounded-xl p-6"
+        >
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 rounded-lg bg-primary/10">
+              <Wallet className="h-5 w-5 text-primary" />
+            </div>
+            <h2 className="text-xl font-bold text-foreground">Estimated Project Budget (RWF)</h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="text-left py-2 pr-4 font-semibold text-foreground">Component</th>
+                  <th className="text-left py-2 pr-4 font-semibold text-foreground">Quantity</th>
+                  <th className="text-right py-2 font-semibold text-foreground">Price (RWF)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {budgetRows.map((row) => (
+                  <tr key={row.component} className="border-b border-border/50">
+                    <td className="py-2 pr-4 text-muted-foreground">{row.component}</td>
+                    <td className="py-2 pr-4 text-muted-foreground">{row.qty}</td>
+                    <td className="py-2 text-right text-foreground font-mono">{row.price}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-sm text-muted-foreground mt-4">
+            <strong className="text-foreground">Estimated total: ~318,000 RWF.</strong> Cost can be reduced to around 200,000 RWF depending on sensor selection and availability.
+          </p>
+        </motion.section>
+
+        <h3 className="text-lg font-semibold text-foreground pt-4">Technical reference</h3>
 
         {sections.map((section, i) => {
           const Icon = section.icon;

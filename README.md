@@ -1,73 +1,51 @@
-# Welcome to your Lovable project
+# Smart Water Quality & Leakage Analyzer (AquaGuard)
 
-## Project info
+An **IoT-based monitoring system** for municipal water pipelines and storage tanks. It continuously monitors water quality (pH, TDS, turbidity), detects leaks via flow sensors, and can trigger automatic valve shut-off and alerts when abnormal conditions are detected.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+## Features
 
-## How can I edit this code?
+- **Real-time monitoring** — pH, TDS, turbidity, and flow rate with live sensor feeds
+- **Leak detection** — Automatic detection of pipe bursts and valve shut-off to reduce water loss
+- **AI predictions** — Risk and contamination predictions (when ML pipeline is connected)
+- **Historical analytics** — Interactive charts and export for reporting
+- **Smart alerts** — Notifications when parameters exceed safety thresholds
+- **Dashboard** — Web interface for administrators to view status and alerts
 
-There are several ways of editing your application.
+## Tech stack
 
-**Use Lovable**
+- **Frontend:** Vite, React, TypeScript, Tailwind CSS, shadcn/ui
+- **Backend / data:** Supabase (or Node.js + Firebase), optional ML service (Python/FastAPI)
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+## Quick start
 
-Changes made via Lovable will be committed automatically to this repo.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
+```bash
+# Install dependencies
 npm i
 
-# Step 4: Start the development server with auto-reloading and an instant preview.
+# Start development server
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+Then open the app (e.g. `http://localhost:5173`). Use the **Landing** page for an overview and **Documentation** for full project description, hardware list, budget (RWF), and technical reference.
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+## Project structure
 
-**Use GitHub Codespaces**
+- **Landing** (`/`) — Introduction, “How it works” flow, features, call-to-action
+- **Documentation** (`/documentation`) — Introduction, expected results, hardware/software, budget table, development process, and technical sections (architecture, sensors, ML, valve logic, schema)
+- **Dashboard** (`/dashboard`) — Real-time sensor cards, charts, leak detection, AI prediction panel, alerts (login required)
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+## Documentation
 
-## What technologies are used for this project?
+For a complete description including:
 
-This project is built with:
+- Problem statement (contamination + leakage)
+- System flow (pipeline → sensors → microcontroller → cloud → alerts/valve)
+- Hardware requirements and estimated prices (RWF)
+- Software requirements and development steps
+- Expected results and final deliverables
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+see the in-app **[Documentation](/documentation)** page or the project brief.
 
-## How can I deploy this project?
+## License
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+All rights reserved.
