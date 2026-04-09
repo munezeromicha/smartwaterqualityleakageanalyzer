@@ -1,18 +1,17 @@
 import { motion } from 'framer-motion';
 import { getStatus } from '@/lib/sensorData';
-import { Droplets, Activity, Eye, Waves } from 'lucide-react';
+import { Droplets, Eye, Waves } from 'lucide-react';
 
 interface SensorCardProps {
   title: string;
   value: number;
   unit: string;
-  type: 'pH' | 'tds' | 'turbidity' | 'flowRate';
-  icon: 'pH' | 'tds' | 'turbidity' | 'flow';
+  type: 'pH' | 'turbidity' | 'flowRate';
+  icon: 'pH' | 'turbidity' | 'flow';
 }
 
 const icons = {
   pH: Droplets,
-  tds: Activity,
   turbidity: Eye,
   flow: Waves,
 };

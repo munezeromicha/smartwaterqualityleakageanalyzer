@@ -5,9 +5,9 @@ import { motion } from 'framer-motion';
 
 const systemFlowSteps = [
   { icon: Gauge, label: 'Pipeline or Tank', desc: 'Water source' },
-  { icon: Activity, label: 'Sensors', desc: 'pH, TDS, turbidity, flow' },
+  { icon: Activity, label: 'Sensors', desc: 'pH, turbidity, flow' },
   { icon: Cpu, label: 'Microcontroller', desc: 'Processes data' },
-  { icon: Wifi, label: 'Cloud / Dashboard', desc: 'Real-time view' },
+  { icon: Wifi, label: 'USB Serial / Dashboard', desc: 'Live view' },
   { icon: Shield, label: 'Alerts & Valve', desc: 'Shut-off if needed' },
 ];
 
@@ -15,7 +15,7 @@ const features = [
   {
     icon: Activity,
     title: 'Real-Time Monitoring',
-    desc: 'Track pH, TDS, turbidity, and flow rate with live sensor feeds updated every 3 seconds.',
+    desc: 'Track pH, turbidity, and flow rate with live sensor feeds from the Arduino serial stream.',
   },
   {
     icon: Shield,
@@ -24,8 +24,8 @@ const features = [
   },
   {
     icon: Brain,
-    title: 'AI Predictions',
-    desc: 'Machine learning models predict contamination spikes and leak risks before they happen.',
+    title: 'Future AI Module',
+    desc: 'Reserved for a future ML module. The current build focuses on live sensor ingestion and alerting.',
   },
   {
     icon: BarChart3,
@@ -95,8 +95,8 @@ export default function Landing() {
               & Leakage Analyzer
             </h1>
             <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10">
-              An AI-powered platform for real-time municipal water safety monitoring,
-              leak detection, and predictive contamination analysis.
+              A real-time platform for municipal water safety monitoring, leak detection,
+              and valve control using live Arduino sensor data.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Button size="lg" className="text-base px-8" asChild>

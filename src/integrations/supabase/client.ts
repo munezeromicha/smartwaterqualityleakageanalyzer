@@ -5,13 +5,36 @@ import type { Database } from './types';
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
+type SupabaseFallback = {
+  auth: {
+    getSession: () => Promise<{ data: { session: null } }>;
+    onAuthStateChange: () => { data: { subscription: { unsubscribe: () => void } } };
+    signInWithPassword: () => Promise<{ error: null }>;
+    signUp: () => Promise<{ error: null }>;
+    signOut: () => Promise<{ error: null }>;
+  };
+};
+
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
-export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+const createFallbackClient = (): SupabaseFallback => ({
   auth: {
-    storage: localStorage,
-    persistSession: true,
-    autoRefreshToken: true,
-  }
+    getSession: async () => ({ data: { session: null } }),
+    onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }),
+    signInWithPassword: async () => ({ error: null }),
+    signUp: async () => ({ error: null }),
+    signOut: async () => ({ error: null }),
+  },
 });
+
+export const supabase =
+  SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY
+    ? createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        auth: {
+          storage: localStorage,
+          persistSession: true,
+          autoRefreshToken: true,
+        },
+      })
+    : (createFallbackClient() as unknown as ReturnType<typeof createClient<Database>>);

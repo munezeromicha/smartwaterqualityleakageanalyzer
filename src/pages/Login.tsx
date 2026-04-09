@@ -38,8 +38,8 @@ export default function Login() {
       await signIn(signInEmail, signInPassword);
       toast.success('Welcome back!');
       navigate('/dashboard');
-    } catch (err: any) {
-      toast.error(err.message || 'Sign in failed');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Sign in failed');
     } finally {
       setLoading(false);
     }
@@ -51,8 +51,8 @@ export default function Login() {
     try {
       await signUp(signUpEmail, signUpPassword, signUpName);
       toast.success('Account created! Check your email to confirm.');
-    } catch (err: any) {
-      toast.error(err.message || 'Sign up failed');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Sign up failed');
     } finally {
       setLoading(false);
     }
