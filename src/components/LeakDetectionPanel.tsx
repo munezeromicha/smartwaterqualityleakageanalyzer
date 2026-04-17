@@ -7,7 +7,7 @@ interface Props {
 }
 
 export default function LeakDetectionPanel({ reading }: Props) {
-  const { leakDetected, valveStatus, flowRate } = reading;
+  const { leakDetected, valveStatus, flowLS } = reading;
 
   return (
     <div className="glass-card rounded-xl p-5">
@@ -27,7 +27,7 @@ export default function LeakDetectionPanel({ reading }: Props) {
               <div>
                 <p className="font-bold text-water-danger text-lg">⚠ Pipe Burst Detected!</p>
                 <p className="text-sm text-muted-foreground">
-                  Abnormal flow rate: <span className="text-mono font-semibold text-water-danger">{flowRate} L/min</span>
+                  Abnormal flow rate: <span className="text-mono font-semibold text-water-danger">{flowLS.toFixed(3)} L/s</span>
                 </p>
               </div>
             </div>

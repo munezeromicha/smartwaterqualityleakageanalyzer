@@ -1,21 +1,23 @@
 export type SensorStatus = 'safe' | 'warning' | 'danger';
 export type SensorClassLabel =
-  | 'safe'
-  | 'quality-warning'
-  | 'quality-danger'
-  | 'leak-warning'
-  | 'critical';
+  | 'SAFE_WATER'
+  | 'BAD_WATER'
+  | 'LEAK_DETECTED'
+  | 'CRITICAL_CONDITION';
 
 export interface SensorReading {
   id: string;
   sourceId: string;
   timestamp: Date;
   pH: number;
-  turbidity: number;
-  flowRate: number;
+  turbidityNTU: number;
+  tdsPPM: number;
+  flowLS: number;
   leakDetected: boolean;
   valveStatus: 'open' | 'closed';
   waterStatus: SensorStatus;
+  firmwareClassification?: SensorClassLabel;
+  sampleTimeMs?: number;
 }
 
 export interface SensorAlert {
@@ -30,8 +32,10 @@ export interface SensorAlert {
 
 export interface SensorCorrelationSummary {
   pHVsTurbidity: number;
-  pHVsFlowRate: number;
-  turbidityVsFlowRate: number;
+  pHVsTDS: number;
+  turbidityVsTDS: number;
+  flowVsTurbidity: number;
+  flowVsTDS: number;
   sampleSize: number;
 }
 
@@ -43,34 +47,43 @@ export interface SensorClassificationSummary {
 
 export interface SensorThresholds {
   pH: { min: number; max: number; warningMin: number; warningMax: number };
-  turbidity: { safeMin: number; warningMin: number };
-  flowRate: { safeMax: number; leakThreshold: number };
+  turbidityNTU: { safeMax: number; warningMax: number };
+  tdsPPM: { safeMax: number; warningMax: number };
+  flowLS: { safeMax: number; leakThreshold: number; warningMax: number };
 }
 
 export const THRESHOLDS: SensorThresholds = {
   pH: { min: 6.5, max: 8.5, warningMin: 6.0, warningMax: 9.0 },
-  turbidity: { safeMin: 3400, warningMin: 3000 },
-  flowRate: { safeMax: 2.5, leakThreshold: 3.0 },
+  turbidityNTU: { safeMax: 5, warningMax: 10 },
+  tdsPPM: { safeMax: 500, warningMax: 800 },
+  flowLS: { safeMax: 0.02, leakThreshold: 0.05, warningMax: 0.1 },
 };
 
 export const CALIBRATION = {
   pH: {
-    referenceVoltage: 2.5,
-    voltsPerPH: 0.18,
+    // Firmware-calibrated linear model (matches the ESP32 sketch):
+    // pH = PH_SLOPE * voltagePH + PH_INTERCEPT
+    slope: -5.7,
+    intercept: 21.34,
     safeRange: { min: 6.5, max: 8.5 },
     warningRange: { min: 6.0, max: 9.0 },
   },
-  turbidity: {
-    cleanReference: 3400,
-    dirtyReference: 3000,
+  turbidityNTU: {
+    safeMax: 5,
+    warningMax: 10,
   },
-  flowRate: {
-    pulsesPerLiterPerSecond: 7.5,
-    leakThresholdLpm: 3.0,
+  tdsPPM: {
+    safeMax: 500,
+    warningMax: 800,
+  },
+  flowLS: {
+    // Firmware formula (matches the ESP32 sketch):
+    // flowRate(L/s) = pulseCount / (7.5 * 60.0) measured over 1 second
+    pulsesPerSecondPerLiterPerMinute: 7.5,
+    leakThresholdLS: 0.05,
+    warningMaxLS: 0.1,
   },
 } as const;
-
-const PH_ADC_MAX = 4095;
 
 function createId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -78,70 +91,71 @@ function createId(prefix: string): string {
 
 export const DEFAULT_SENSOR_SOURCE_ID = 'arduino-node-01';
 
-export function getStatus(value: number, type: 'pH' | 'turbidity' | 'flowRate'): SensorStatus {
+export function getStatus(value: number, type: 'pH' | 'turbidityNTU' | 'tdsPPM' | 'flowLS'): SensorStatus {
   switch (type) {
     case 'pH':
       if (value >= THRESHOLDS.pH.min && value <= THRESHOLDS.pH.max) return 'safe';
       if (value >= THRESHOLDS.pH.warningMin && value <= THRESHOLDS.pH.warningMax) return 'warning';
       return 'danger';
-    case 'turbidity':
-      if (value >= THRESHOLDS.turbidity.safeMin) return 'safe';
-      if (value >= THRESHOLDS.turbidity.warningMin) return 'warning';
+    case 'turbidityNTU':
+      if (value <= THRESHOLDS.turbidityNTU.safeMax) return 'safe';
+      if (value <= THRESHOLDS.turbidityNTU.warningMax) return 'warning';
       return 'danger';
-    case 'flowRate':
-      if (value <= THRESHOLDS.flowRate.safeMax) return 'safe';
-      if (value <= THRESHOLDS.flowRate.leakThreshold) return 'warning';
+    case 'tdsPPM':
+      if (value <= THRESHOLDS.tdsPPM.safeMax) return 'safe';
+      if (value <= THRESHOLDS.tdsPPM.warningMax) return 'warning';
+      return 'danger';
+    case 'flowLS':
+      if (value <= THRESHOLDS.flowLS.safeMax) return 'safe';
+      if (value <= THRESHOLDS.flowLS.warningMax) return 'warning';
       return 'danger';
   }
 }
 
-function evaluateWaterStatus(pH: number, turbidity: number): SensorStatus {
+function evaluateWaterStatus(pH: number, turbidityNTU: number, tdsPPM: number): SensorStatus {
   const pHStatus = getStatus(pH, 'pH');
-  const turbidityStatus = getStatus(turbidity, 'turbidity');
+  const turbidityStatus = getStatus(turbidityNTU, 'turbidityNTU');
+  const tdsStatus = getStatus(tdsPPM, 'tdsPPM');
 
-  if (pHStatus === 'danger' || turbidityStatus === 'danger') {
+  if (pHStatus === 'danger' || turbidityStatus === 'danger' || tdsStatus === 'danger') {
     return 'danger';
   }
 
-  if (pHStatus === 'warning' || turbidityStatus === 'warning') {
+  if (pHStatus === 'warning' || turbidityStatus === 'warning' || tdsStatus === 'warning') {
     return 'warning';
   }
 
   return 'safe';
 }
 
-function sanitizeTurbidityValue(turbidity: number): number {
-  if (turbidity <= 100) {
-    // If firmware sends % clarity, convert back to an approximate raw-like value for shared thresholds.
-    return Math.round((turbidity / 100) * PH_ADC_MAX);
-  }
-
-  return turbidity;
-}
-
 export function createSensorReading(input: {
   pH: number;
-  turbidity: number;
-  flowRate: number;
+  turbidityNTU: number;
+  tdsPPM: number;
+  flowLS: number;
   timestamp?: Date;
   sourceId?: string;
   leakDetected?: boolean;
   waterStatusOverride?: SensorStatus;
+  firmwareClassification?: SensorClassLabel;
+  sampleTimeMs?: number;
 }): SensorReading {
-  const normalizedTurbidity = sanitizeTurbidityValue(input.turbidity);
-  const leakDetected = input.leakDetected ?? input.flowRate > THRESHOLDS.flowRate.leakThreshold;
-  const waterStatus = input.waterStatusOverride ?? evaluateWaterStatus(input.pH, normalizedTurbidity);
+  const leakDetected = input.leakDetected ?? input.flowLS > THRESHOLDS.flowLS.leakThreshold;
+  const waterStatus = input.waterStatusOverride ?? evaluateWaterStatus(input.pH, input.turbidityNTU, input.tdsPPM);
 
   return {
     id: createId('reading'),
     sourceId: input.sourceId ?? DEFAULT_SENSOR_SOURCE_ID,
     timestamp: input.timestamp ?? new Date(),
     pH: input.pH,
-    turbidity: normalizedTurbidity,
-    flowRate: input.flowRate,
+    turbidityNTU: input.turbidityNTU,
+    tdsPPM: input.tdsPPM,
+    flowLS: input.flowLS,
     leakDetected,
     valveStatus: leakDetected ? 'closed' : 'open',
     waterStatus,
+    firmwareClassification: input.firmwareClassification,
+    sampleTimeMs: input.sampleTimeMs,
   };
 }
 
@@ -173,6 +187,13 @@ function scoreWithinRange(value: number, minSafe: number, maxSafe: number, minWa
   return 0;
 }
 
+function scoreLowerIsBetter(value: number, safeMax: number, warningMax: number): number {
+  if (!Number.isFinite(value)) return 0;
+  if (value <= safeMax) return 100;
+  if (value >= warningMax) return 0;
+  return clamp(((warningMax - value) / (warningMax - safeMax)) * 100, 0, 100);
+}
+
 export function getNormalizedChartSeries(reading: SensorReading) {
   const classification = classifySensorReading(reading);
   const pHScore = scoreWithinRange(
@@ -183,28 +204,38 @@ export function getNormalizedChartSeries(reading: SensorReading) {
     CALIBRATION.pH.warningRange.max,
   );
 
-  const turbidityClarity = clamp(
-    ((reading.turbidity - CALIBRATION.turbidity.dirtyReference) /
-      (CALIBRATION.turbidity.cleanReference - CALIBRATION.turbidity.dirtyReference)) * 100,
-    0,
-    100,
+  const turbidityClarity = scoreLowerIsBetter(
+    reading.turbidityNTU,
+    CALIBRATION.turbidityNTU.safeMax,
+    CALIBRATION.turbidityNTU.warningMax,
   );
 
-  const flowSafety = clamp(
-    (1 - reading.flowRate / CALIBRATION.flowRate.leakThresholdLpm) * 100,
-    0,
-    100,
+  // TDS=0 is commonly a disconnected/un-calibrated probe; treat as missing for UX clarity.
+  const tdsSafety =
+    Number.isFinite(reading.tdsPPM) && reading.tdsPPM > 0
+      ? scoreLowerIsBetter(reading.tdsPPM, CALIBRATION.tdsPPM.safeMax, CALIBRATION.tdsPPM.warningMax)
+      : null;
+
+  const flowSafety = scoreLowerIsBetter(
+    reading.flowLS,
+    CALIBRATION.flowLS.leakThresholdLS,
+    CALIBRATION.flowLS.warningMaxLS,
   );
 
-  const compositeHealth = Math.round((pHScore + turbidityClarity + flowSafety) / 3);
+  const scoreParts = [pHScore, turbidityClarity, flowSafety, tdsSafety].filter(
+    (value): value is number => typeof value === 'number' && Number.isFinite(value),
+  );
+  const compositeHealth = scoreParts.length > 0 ? Math.round(scoreParts.reduce((a, b) => a + b, 0) / scoreParts.length) : 0;
 
   return {
     timestamp: reading.timestamp,
     pH: reading.pH,
-    turbidity: reading.turbidity,
-    flowRate: reading.flowRate,
+    turbidityNTU: reading.turbidityNTU,
+    tdsPPM: reading.tdsPPM,
+    flowLS: reading.flowLS,
     pHScore,
     turbidityClarity,
+    tdsSafety,
     flowSafety,
     compositeHealth,
     classification,
@@ -212,25 +243,22 @@ export function getNormalizedChartSeries(reading: SensorReading) {
 }
 
 export function classifySensorReading(reading: SensorReading): SensorClassLabel {
-  const flowStatus = getStatus(reading.flowRate, 'flowRate');
-
-  if (reading.leakDetected && reading.waterStatus === 'danger') {
-    return 'critical';
+  if (reading.firmwareClassification) {
+    return reading.firmwareClassification;
   }
 
-  if (reading.leakDetected || flowStatus === 'danger') {
-    return 'leak-warning';
-  }
+  const badWater =
+    reading.pH < THRESHOLDS.pH.min ||
+    reading.pH > THRESHOLDS.pH.max ||
+    reading.turbidityNTU > THRESHOLDS.turbidityNTU.safeMax ||
+    reading.tdsPPM > THRESHOLDS.tdsPPM.safeMax;
 
-  if (reading.waterStatus === 'danger') {
-    return 'quality-danger';
-  }
+  const leak = reading.leakDetected || reading.flowLS > THRESHOLDS.flowLS.leakThreshold;
 
-  if (reading.waterStatus === 'warning' || flowStatus === 'warning') {
-    return 'quality-warning';
-  }
-
-  return 'safe';
+  if (!badWater && !leak) return 'SAFE_WATER';
+  if (badWater && !leak) return 'BAD_WATER';
+  if (!badWater && leak) return 'LEAK_DETECTED';
+  return 'CRITICAL_CONDITION';
 }
 
 function pearsonCorrelation(xs: number[], ys: number[]): number {
@@ -269,15 +297,23 @@ export function getSensorCorrelationSummary(readings: SensorReading[]): SensorCo
   return {
     pHVsTurbidity: pearsonCorrelation(
       recent.map(reading => reading.pH),
-      recent.map(reading => reading.turbidity),
+      recent.map(reading => reading.turbidityNTU),
     ),
-    pHVsFlowRate: pearsonCorrelation(
+    pHVsTDS: pearsonCorrelation(
       recent.map(reading => reading.pH),
-      recent.map(reading => reading.flowRate),
+      recent.map(reading => reading.tdsPPM),
     ),
-    turbidityVsFlowRate: pearsonCorrelation(
-      recent.map(reading => reading.turbidity),
-      recent.map(reading => reading.flowRate),
+    turbidityVsTDS: pearsonCorrelation(
+      recent.map(reading => reading.turbidityNTU),
+      recent.map(reading => reading.tdsPPM),
+    ),
+    flowVsTurbidity: pearsonCorrelation(
+      recent.map(reading => reading.flowLS),
+      recent.map(reading => reading.turbidityNTU),
+    ),
+    flowVsTDS: pearsonCorrelation(
+      recent.map(reading => reading.flowLS),
+      recent.map(reading => reading.tdsPPM),
     ),
     sampleSize: recent.length,
   };
@@ -285,11 +321,10 @@ export function getSensorCorrelationSummary(readings: SensorReading[]): SensorCo
 
 export function getSensorClassificationSummary(readings: SensorReading[]): SensorClassificationSummary {
   const distribution: Record<SensorClassLabel, number> = {
-    safe: 0,
-    'quality-warning': 0,
-    'quality-danger': 0,
-    'leak-warning': 0,
-    critical: 0,
+    SAFE_WATER: 0,
+    BAD_WATER: 0,
+    LEAK_DETECTED: 0,
+    CRITICAL_CONDITION: 0,
   };
 
   const recent = readings.slice(-120);
@@ -298,14 +333,13 @@ export function getSensorClassificationSummary(readings: SensorReading[]): Senso
     distribution[classifySensorReading(reading)] += 1;
   }
 
-  const latest = recent.length > 0 ? classifySensorReading(recent[recent.length - 1]) : 'safe';
+  const latest = recent.length > 0 ? classifySensorReading(recent[recent.length - 1]) : 'SAFE_WATER';
 
   const weightedScore =
-    distribution.safe * 0 +
-    distribution['quality-warning'] * 25 +
-    distribution['quality-danger'] * 55 +
-    distribution['leak-warning'] * 70 +
-    distribution.critical * 100;
+    distribution.SAFE_WATER * 0 +
+    distribution.BAD_WATER * 45 +
+    distribution.LEAK_DETECTED * 70 +
+    distribution.CRITICAL_CONDITION * 100;
 
   const riskIndex = recent.length > 0 ? Math.round(weightedScore / recent.length) : 0;
 
@@ -325,15 +359,22 @@ function parseArduinoJson(readingLine: string): SensorReading | null {
   try {
     const parsed = JSON.parse(trimmed) as {
       timestamp?: number;
-      flow?: number;
-      turbidity?: number;
+      flow?: number; // L/s
+      turbidityNTU?: number;
       pH?: number;
+      TDS?: number;
       leak?: boolean;
       badWater?: boolean;
       sensorId?: string;
+      classification?: SensorClassLabel;
     };
 
-    if (typeof parsed.flow !== 'number' || typeof parsed.turbidity !== 'number' || typeof parsed.pH !== 'number') {
+    if (
+      typeof parsed.flow !== 'number' ||
+      typeof parsed.turbidityNTU !== 'number' ||
+      typeof parsed.pH !== 'number' ||
+      typeof parsed.TDS !== 'number'
+    ) {
       return null;
     }
 
@@ -345,12 +386,15 @@ function parseArduinoJson(readingLine: string): SensorReading | null {
           : undefined;
 
     return createSensorReading({
-      flowRate: parsed.flow,
-      turbidity: parsed.turbidity,
+      flowLS: parsed.flow,
+      turbidityNTU: parsed.turbidityNTU,
       pH: parsed.pH,
+      tdsPPM: parsed.TDS,
       sourceId: parsed.sensorId ?? DEFAULT_SENSOR_SOURCE_ID,
       leakDetected: parsed.leak,
       waterStatusOverride,
+      firmwareClassification: parsed.classification,
+      sampleTimeMs: parsed.timestamp,
       timestamp: new Date(),
     });
   } catch {
@@ -365,29 +409,29 @@ export function parseArduinoReading(block: string): SensorReading | null {
   }
 
   const sourceIdMatch = block.match(/(?:Sensor ID|Device ID):\s*([A-Za-z0-9_-]+)/i);
-  const flowMatch = block.match(/Flow Rate \(L\/min\):\s*([-+]?\d*\.?\d+)/i);
-  const turbidityMatch = block.match(/Turbidity Value:\s*([-+]?\d*\.?\d+)/i);
-  const turbidityPercentMatch = block.match(/Turbidity \(%\s*Clean\):\s*([-+]?\d*\.?\d+)/i);
-  const pHMatch = block.match(/pH Value:\s*([-+]?\d*\.?\d+)/i);
+  const flowMatch = block.match(/Flow \(L\/s\):\s*([-+]?\d*\.?\d+)/i);
+  const turbidityMatch = block.match(/Turbidity \(NTU\):\s*([-+]?\d*\.?\d+)/i);
+  const pHMatch = block.match(/pH:\s*([-+]?\d*\.?\d+)/i);
+  const tdsMatch = block.match(/TDS \(ppm\):\s*([-+]?\d*\.?\d+)/i);
 
-  if (!flowMatch || (!turbidityMatch && !turbidityPercentMatch) || !pHMatch) {
+  if (!flowMatch || !turbidityMatch || !pHMatch || !tdsMatch) {
     return null;
   }
 
-  const flowRate = Number.parseFloat(flowMatch[1]);
-  const turbidity = Number.parseFloat((turbidityMatch ?? turbidityPercentMatch)?.[1] ?? 'NaN');
+  const flowLS = Number.parseFloat(flowMatch[1]);
+  const turbidityNTU = Number.parseFloat(turbidityMatch[1]);
   const pH = Number.parseFloat(pHMatch[1]);
+  const tdsPPM = Number.parseFloat(tdsMatch[1]);
 
-  if ([flowRate, turbidity, pH].some(Number.isNaN)) {
+  if ([flowLS, turbidityNTU, pH, tdsPPM].some(Number.isNaN)) {
     return null;
   }
-
-  const isPercentInput = Boolean(turbidityPercentMatch) && !turbidityMatch;
 
   return createSensorReading({
-    flowRate,
-    turbidity: isPercentInput ? Math.round((turbidity / 100) * PH_ADC_MAX) : turbidity,
+    flowLS,
+    turbidityNTU,
     pH,
+    tdsPPM,
     sourceId: sourceIdMatch?.[1] ?? DEFAULT_SENSOR_SOURCE_ID,
   });
 }
@@ -401,7 +445,7 @@ export function buildAlerts(reading: SensorReading): SensorAlert[] {
       readingId: reading.id,
       kind: 'leak',
       severity: 'critical',
-      message: `Leak detected at ${reading.flowRate.toFixed(2)} L/min. Valve closed.`,
+      message: `Leak detected at ${reading.flowLS.toFixed(3)} L/s. Valve closed.`,
       timestamp: reading.timestamp,
       reading,
     });
@@ -413,7 +457,7 @@ export function buildAlerts(reading: SensorReading): SensorAlert[] {
       readingId: reading.id,
       kind: 'water-quality',
       severity: 'critical',
-      message: `Water quality out of range. pH ${reading.pH.toFixed(2)}, turbidity ${Math.round(reading.turbidity)}.`,
+      message: `Water quality out of range. pH ${reading.pH.toFixed(2)}, turbidity ${reading.turbidityNTU.toFixed(2)} NTU, TDS ${Math.round(reading.tdsPPM)} ppm.`,
       timestamp: reading.timestamp,
       reading,
     });
@@ -423,7 +467,7 @@ export function buildAlerts(reading: SensorReading): SensorAlert[] {
       readingId: reading.id,
       kind: 'water-quality',
       severity: 'warning',
-      message: `Water quality approaching limits. pH ${reading.pH.toFixed(2)}, turbidity ${Math.round(reading.turbidity)}.`,
+      message: `Water quality approaching limits. pH ${reading.pH.toFixed(2)}, turbidity ${reading.turbidityNTU.toFixed(2)} NTU, TDS ${Math.round(reading.tdsPPM)} ppm.`,
       timestamp: reading.timestamp,
       reading,
     });

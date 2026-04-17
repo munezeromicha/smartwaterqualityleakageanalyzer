@@ -28,27 +28,29 @@ export async function saveSensorReading(reading: SensorReading): Promise<SensorR
     INSERT INTO sensor_readings (
       sensor_id,
       sample_time_ms,
-      flow_rate_l_min,
-      turbidity_value,
-      turbidity_clarity_percent,
+      flow_l_s,
+      turbidity_ntu,
+      tds_ppm,
       ph_value,
+      classification,
       leak_detected,
-      water_safe,
+      bad_water,
       raw_payload
     )
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
     RETURNING *;
   `;
 
   const values = [
     reading.sensor_id,
     reading.sample_time_ms,
-    reading.flow_rate_l_min,
-    reading.turbidity_value,
-    reading.turbidity_clarity_percent,
+    reading.flow_l_s,
+    reading.turbidity_ntu,
+    reading.tds_ppm,
     reading.ph_value,
+    reading.classification ?? null,
     reading.leak_detected,
-    reading.water_safe,
+    reading.bad_water,
     reading.raw_payload || null,
   ];
 
@@ -57,21 +59,25 @@ export async function saveSensorReading(reading: SensorReading): Promise<SensorR
 }
 
 // Get recent sensor readings
-export async function getRecentReadings(limit: number = 500, sensorId?: string): Promise<SensorReading[]> {
+export async function getRecentReadings(limit: number = 500, offset: number = 0, sensorId?: string): Promise<SensorReading[]> {
   let query = `
     SELECT * FROM sensor_readings
   `;
 
-  const values: any[] = [];
+  const values: Array<string | number> = [];
 
   if (sensorId) {
     query += ` WHERE sensor_id = $1`;
     values.push(sensorId);
   }
 
-  query += ` ORDER BY recorded_at DESC LIMIT $${sensorId ? 2 : 1};`;
-  if (!sensorId) values.push(limit);
-  else values.push(limit);
+  if (sensorId) {
+    query += ` ORDER BY recorded_at DESC LIMIT $2 OFFSET $3;`;
+    values.push(limit, offset);
+  } else {
+    query += ` ORDER BY recorded_at DESC LIMIT $1 OFFSET $2;`;
+    values.push(limit, offset);
+  }
 
   const result: QueryResult<SensorReading> = await pool.query(query, values);
   return result.rows.reverse(); // Return in chronological order
@@ -80,7 +86,7 @@ export async function getRecentReadings(limit: number = 500, sensorId?: string):
 // Get reading count
 export async function getReadingCount(sensorId?: string): Promise<number> {
   let query = 'SELECT COUNT(*) FROM sensor_readings';
-  const values: any[] = [];
+  const values: Array<string> = [];
 
   if (sensorId) {
     query += ' WHERE sensor_id = $1';
@@ -93,8 +99,21 @@ export async function getReadingCount(sensorId?: string): Promise<number> {
 
 // Clear all readings
 export async function clearReadings(): Promise<void> {
-  await pool.query('DELETE FROM sensor_readings;');
-  console.log('✅ All sensor readings cleared');
+  try {
+    await pool.query('TRUNCATE TABLE sensor_readings RESTART IDENTITY;');
+    console.log('✅ All sensor readings cleared (TRUNCATE)');
+    return;
+  } catch (error) {
+    // Some DB roles (e.g. app roles) may not have TRUNCATE privileges even if they can DELETE.
+    const err = error as { code?: string; message?: string };
+    if (err?.code === '42501') {
+      await pool.query('DELETE FROM sensor_readings;');
+      console.log('✅ All sensor readings cleared (DELETE fallback)');
+      return;
+    }
+
+    throw error;
+  }
 }
 
 // Close pool connection

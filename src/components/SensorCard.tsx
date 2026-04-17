@@ -1,18 +1,21 @@
 import { motion } from 'framer-motion';
 import { getStatus } from '@/lib/sensorData';
-import { Droplets, Eye, Waves } from 'lucide-react';
+import { Droplets, Eye, Waves, Gauge } from 'lucide-react';
 
 interface SensorCardProps {
   title: string;
-  value: number;
-  unit: string;
-  type: 'pH' | 'turbidity' | 'flowRate';
-  icon: 'pH' | 'turbidity' | 'flow';
+  percent: number;
+  rawValue: number;
+  rawUnit: string;
+  rawNote?: string;
+  type: 'pH' | 'turbidityNTU' | 'tdsPPM' | 'flowLS';
+  icon: 'pH' | 'turbidity' | 'tds' | 'flow';
 }
 
 const icons = {
   pH: Droplets,
   turbidity: Eye,
+  tds: Gauge,
   flow: Waves,
 };
 
@@ -28,8 +31,8 @@ const statusDot = {
   danger: 'bg-danger',
 };
 
-export default function SensorCard({ title, value, unit, type, icon }: SensorCardProps) {
-  const status = getStatus(value, type);
+export default function SensorCard({ title, percent, rawValue, rawUnit, rawNote, type, icon }: SensorCardProps) {
+  const status = getStatus(rawValue, type);
   const Icon = icons[icon];
 
   return (
@@ -54,14 +57,18 @@ export default function SensorCard({ title, value, unit, type, icon }: SensorCar
         </div>
       </div>
       <motion.div
-        key={value}
+        key={percent}
         initial={{ scale: 1.1 }}
         animate={{ scale: 1 }}
         transition={{ type: 'spring', stiffness: 300 }}
         className="text-mono"
       >
-        <span className="text-3xl font-bold text-foreground">{value}</span>
-        <span className="text-sm text-muted-foreground ml-1">{unit}</span>
+        <span className="text-3xl font-bold text-foreground">{Math.round(percent)}</span>
+        <span className="text-sm text-muted-foreground ml-1">%</span>
+        <div className="text-xs text-muted-foreground mt-1">
+          {rawValue} {rawUnit}
+          {rawNote ? <span className="ml-2 text-muted-foreground/80">({rawNote})</span> : null}
+        </div>
       </motion.div>
     </motion.div>
   );

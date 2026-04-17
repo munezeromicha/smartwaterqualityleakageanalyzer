@@ -2,11 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildAlerts, parseArduinoReading, SensorAlert, SensorReading } from '@/lib/sensorData';
 import {
   clearSensorReadings,
-  getSensorReadingCount,
   loadRecentSensorReadings,
   saveSensorReading,
 } from '@/lib/sensorDatabase';
-import { saveSensorReadingToBackend, fetchRecentReadingsFromBackend, clearReadingsFromBackend } from '@/integrations/backend/api';
+import {
+  saveSensorReadingToBackend,
+  fetchRecentReadingsFromBackend,
+  clearReadingsFromBackend,
+  getReadingCountFromBackend,
+} from '@/integrations/backend/api';
 
 type SerialPortLike = {
   readable: ReadableStream<Uint8Array> | null;
@@ -21,7 +25,6 @@ type SerialNavigator = Navigator & {
 };
 
 const SENSOR_START_MARKER = '------ SENSOR DATA ------';
-const SENSOR_END_MARKER = '--------------------------';
 
 export function useSensorData() {
   const [currentReading, setCurrentReading] = useState<SensorReading | null>(null);
@@ -38,6 +41,21 @@ export function useSensorData() {
   const readerRef = useRef<ReadableStreamDefaultReader<string> | null>(null);
   const signatureRef = useRef('');
 
+  const mergeReadings = useCallback((previous: SensorReading[], incoming: SensorReading[], max = 5000) => {
+    if (incoming.length === 0) return previous;
+
+    const byId = new Map<string, SensorReading>();
+    for (const reading of previous) {
+      byId.set(reading.id, reading);
+    }
+    for (const reading of incoming) {
+      byId.set(reading.id, reading);
+    }
+
+    const merged = Array.from(byId.values()).sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+    return merged.length > max ? merged.slice(-max) : merged;
+  }, []);
+
   useEffect(() => {
     setSupported(typeof navigator !== 'undefined' && 'serial' in navigator);
   }, []);
@@ -48,7 +66,8 @@ export function useSensorData() {
     void (async () => {
       try {
         // Try to fetch from backend API first
-        let storedReadings = await fetchRecentReadingsFromBackend(500);
+        // Prefer the backend database as the primary source for history/graphing.
+        let storedReadings = await fetchRecentReadingsFromBackend(10000);
 
         // If backend returns no data, fall back to IndexedDB
         if (storedReadings.length === 0) {
@@ -61,7 +80,9 @@ export function useSensorData() {
 
         setHistory(storedReadings);
         setCurrentReading(storedReadings.at(-1) ?? null);
-        setRecordCount(await getSensorReadingCount());
+
+        const backendCount = await getReadingCountFromBackend();
+        setRecordCount(backendCount > 0 ? backendCount : storedReadings.length);
 
         const loadedAlerts = storedReadings.flatMap(reading => buildAlerts(reading));
         setAlerts(loadedAlerts.slice(-20).reverse());
@@ -81,29 +102,69 @@ export function useSensorData() {
     };
   }, []);
 
-  const pushReading = useCallback((reading: SensorReading) => {
-    setCurrentReading(reading);
-    setHistory(previous => [...previous, reading].slice(-200));
-    setRecordCount(previous => previous + 1);
-
-    const newAlerts = buildAlerts(reading);
-    const signature = newAlerts.map(alert => `${alert.kind}:${alert.severity}`).join('|');
-
-    if (signature && signature !== signatureRef.current) {
-      signatureRef.current = signature;
-      setAlerts(previous => [...newAlerts, ...previous].slice(0, 20));
-    } else if (!signature) {
-      signatureRef.current = '';
+  const refreshFromBackend = useCallback(async (limit: number = 200) => {
+    const storedReadings = await fetchRecentReadingsFromBackend(Math.min(10000, Math.max(1, limit)));
+    if (storedReadings.length === 0) {
+      return;
     }
 
-    // Save to local IndexedDB
-    void saveSensorReading(reading).catch(storageError => {
-      setError(storageError instanceof Error ? storageError.message : 'Unable to store the sensor reading.');
+    setHistory((previous) => {
+      const merged = mergeReadings(previous, storedReadings, 5000);
+      setCurrentReading(merged.at(-1) ?? null);
+      return merged;
     });
 
-    // Save to backend API (non-blocking)
-    void saveSensorReadingToBackend(reading);
-  }, []);
+    const backendCount = await getReadingCountFromBackend();
+    setRecordCount(backendCount > 0 ? backendCount : storedReadings.length);
+
+    const loadedAlerts = storedReadings.flatMap(r => buildAlerts(r));
+    setAlerts(loadedAlerts.slice(-20).reverse());
+  }, [mergeReadings]);
+
+  const pushReading = useCallback(
+    (reading: SensorReading) => {
+      void (async () => {
+        setError(null);
+
+        try {
+          // Requirement: ensure live readings are stored in DB BEFORE displaying them.
+          // Persist first, then refresh UI from the DB so latest + history are consistent.
+          const saved = await saveSensorReadingToBackend(reading);
+          await refreshFromBackend(500);
+
+          // Optional local cache (fallback/UX) after DB write succeeded.
+          await saveSensorReading(saved);
+        } catch (persistError) {
+          setError(persistError instanceof Error ? persistError.message : 'Unable to persist sensor reading to the backend database.');
+        }
+      })();
+    },
+    [refreshFromBackend]
+  );
+
+  // Poll backend so the dashboard always shows the latest stored data (plus older history for change comparisons).
+  useEffect(() => {
+    let cancelled = false;
+    const intervalMs = connected ? 3000 : 10000;
+
+    const tick = async () => {
+      try {
+        await refreshFromBackend(500);
+      } catch {
+        // Ignore polling errors; UI already shows an error for live-stream failures.
+      }
+    };
+
+    void tick();
+    const handle = window.setInterval(() => {
+      if (!cancelled) void tick();
+    }, intervalMs);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(handle);
+    };
+  }, [connected, refreshFromBackend]);
 
   const disconnect = useCallback(async () => {
     try {
@@ -203,30 +264,30 @@ export function useSensorData() {
                 continue;
               }
 
-              if (line.includes(SENSOR_END_MARKER)) {
-                if (blockLines.length > 0) {
-                  commitBlock();
-                }
-                blockActive = false;
-                blockLines = [];
-                looseLines = [];
-                continue;
-              }
-
               if (blockActive) {
                 blockLines.push(line);
+                // The current firmware emits the JSON payload but does not emit an explicit end marker.
+                // Commit as soon as we see a JSON object line.
+                if (line.startsWith('{') && line.endsWith('}')) {
+                  commitBlock();
+                  blockActive = false;
+                  blockLines = [];
+                }
                 continue;
               }
 
               // Fallback parser for boards that don't emit the start/end markers reliably.
-              if (/(?:Sensor ID|Device ID|Flow Rate \(L\/min\)|Turbidity Value|Turbidity \(%\s*Clean\)|pH Value):/i.test(line) || (line.startsWith('{') && line.endsWith('}'))) {
+              if (
+                /(?:Sensor ID|Device ID|Flow \(L\/s\)|Flow Rate \(L\/min\)|Turbidity \(NTU\)|Turbidity Value|TDS \(ppm\)|pH:|pH Value):/i.test(line) ||
+                (line.startsWith('{') && line.endsWith('}'))
+              ) {
                 looseLines.push(line);
 
                 if (looseLines.length > 16) {
                   looseLines = looseLines.slice(-16);
                 }
 
-                if (/pH Value:/i.test(line) || (line.startsWith('{') && line.endsWith('}'))) {
+                if (/(?:pH:|pH Value):/i.test(line) || (line.startsWith('{') && line.endsWith('}'))) {
                   commitLoose();
                 }
               }

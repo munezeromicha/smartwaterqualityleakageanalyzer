@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "dev:server": "tsx server/index.ts",
+    "db:clear": "tsx server/clearDb.ts",
+    "db:migrate": "tsx server/migrateDb.ts",
+    "seed:data": "tsx server/seedSensorData.ts",
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",

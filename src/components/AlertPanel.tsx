@@ -42,7 +42,7 @@ export default function AlertPanel({ alerts, onDismiss }: Props) {
                   {alert.message}
                 </span>
                 <span className="text-muted-foreground text-xs block mt-1">
-                  pH:{alert.reading.pH.toFixed(2)} Turbidity:{Math.round(alert.reading.turbidity)} Flow:{alert.reading.flowRate.toFixed(2)}
+                  pH:{alert.reading.pH.toFixed(2)} Turbidity:{alert.reading.turbidityNTU.toFixed(2)} NTU TDS:{Math.round(alert.reading.tdsPPM)} ppm Flow:{alert.reading.flowLS.toFixed(3)} L/s
                 </span>
               </div>
               <button

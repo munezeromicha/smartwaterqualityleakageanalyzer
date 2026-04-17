@@ -10,6 +10,7 @@ import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Index from "./pages/Index";
 import Documentation from "./pages/Documentation";
+import ReadingsTable from "./pages/ReadingsTable";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -43,6 +44,16 @@ const App = () => (
                 <ProtectedRoute>
                   <DashboardLayout>
                     <Index />
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/readings"
+              element={
+                <ProtectedRoute>
+                  <DashboardLayout>
+                    <ReadingsTable />
                   </DashboardLayout>
                 </ProtectedRoute>
               }

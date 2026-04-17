@@ -23,12 +23,13 @@ app.use(express.json());
 const SensorReadingSchema = z.object({
   sensor_id: z.string().min(1),
   sample_time_ms: z.number().int(),
-  flow_rate_l_min: z.number(),
-  turbidity_value: z.number().int(),
-  turbidity_clarity_percent: z.number(),
+  flow_l_s: z.number(),
+  turbidity_ntu: z.number(),
+  tds_ppm: z.number(),
   ph_value: z.number(),
+  classification: z.string().optional().nullable(),
   leak_detected: z.boolean(),
-  water_safe: z.boolean(),
+  bad_water: z.boolean(),
   raw_payload: z.record(z.any()).optional(),
 });
 
@@ -72,9 +73,13 @@ app.post('/api/readings', async (req: Request, res: Response<ApiResponse<SensorR
 // GET /api/readings - Get recent readings
 app.get(
   '/api/readings',
-  async (req: Request<{}, {}, {}, { limit?: string; sensor_id?: string }>, res: Response<ApiResponse<SensorReading[]>>) => {
+  async (
+    req: Request<Record<string, never>, Record<string, never>, Record<string, never>, { limit?: string; offset?: string; sensor_id?: string }>,
+    res: Response<ApiResponse<SensorReading[]>>
+  ) => {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit, 10) : 500;
+      const offset = req.query.offset ? parseInt(req.query.offset, 10) : 0;
       const sensorId = req.query.sensor_id;
 
       if (limit < 1 || limit > 10000) {
@@ -86,7 +91,16 @@ app.get(
         return;
       }
 
-      const readings = await getRecentReadings(limit, sensorId);
+      if (!Number.isFinite(offset) || offset < 0 || offset > 2000000) {
+        res.status(400).json({
+          success: false,
+          error: 'Invalid offset',
+          message: 'Offset must be a non-negative integer',
+        });
+        return;
+      }
+
+      const readings = await getRecentReadings(limit, offset, sensorId);
       res.json({
         success: true,
         data: readings,
@@ -106,7 +120,10 @@ app.get(
 // GET /api/readings/count - Get reading count
 app.get(
   '/api/readings/count',
-  async (req: Request<{}, {}, {}, { sensor_id?: string }>, res: Response<ApiResponse<{ count: number }>>) => {
+  async (
+    req: Request<Record<string, never>, Record<string, never>, Record<string, never>, { sensor_id?: string }>,
+    res: Response<ApiResponse<{ count: number }>>
+  ) => {
     try {
       const sensorId = req.query.sensor_id;
       const count = await getReadingCount(sensorId);

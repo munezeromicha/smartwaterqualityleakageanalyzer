@@ -6,6 +6,7 @@ import SensorInsights from '@/components/SensorInsights';
 import { useSensorData } from '@/hooks/useSensorData';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
+import { getNormalizedChartSeries } from '@/lib/sensorData';
 
 const Index = () => {
   const {
@@ -69,7 +70,7 @@ const Index = () => {
               </Button>
             )}
             <Button variant="ghost" onClick={() => void clearHistory()} disabled={recordCount === 0 && history.length === 0}>
-              Clear local data
+              Clear database (local + backend)
             </Button>
           </div>
         </div>
@@ -83,10 +84,42 @@ const Index = () => {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <SensorCard title="pH Level" value={currentReading.pH} unit="pH" type="pH" icon="pH" />
-              <SensorCard title="Turbidity" value={currentReading.turbidity} unit="raw" type="turbidity" icon="turbidity" />
-              <SensorCard title="Flow Rate" value={currentReading.flowRate} unit="L/min" type="flowRate" icon="flow" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {(() => {
+                const series = getNormalizedChartSeries(currentReading);
+                const tdsMissing = series.tdsSafety === null;
+                return (
+                  <>
+                    <SensorCard title="pH (%)" percent={series.pHScore} rawValue={Number(series.pH.toFixed(2))} rawUnit="pH" type="pH" icon="pH" />
+                    <SensorCard
+                      title="Turbidity (%)"
+                      percent={series.turbidityClarity}
+                      rawValue={Number(series.turbidityNTU.toFixed(2))}
+                      rawUnit="NTU"
+                      type="turbidityNTU"
+                      icon="turbidity"
+                    />
+                    <SensorCard
+                      title="TDS (%)"
+                      percent={tdsMissing ? 0 : series.tdsSafety}
+                      rawValue={Math.round(series.tdsPPM)}
+                      rawUnit="ppm"
+                      rawNote={tdsMissing ? 'No signal / check calibration' : undefined}
+                      type="tdsPPM"
+                      icon="tds"
+                    />
+                    <SensorCard
+                      title="Flow (%)"
+                      percent={series.flowSafety}
+                      rawValue={Number(series.flowLS.toFixed(3))}
+                      rawUnit="L/s"
+                      rawNote={series.flowLS === 0 ? 'No flow detected' : undefined}
+                      type="flowLS"
+                      icon="flow"
+                    />
+                  </>
+                );
+              })()}
             </div>
 
             {/* Charts */}

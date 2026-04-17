@@ -10,11 +10,10 @@ type Props = {
 };
 
 const labelText = {
-  safe: 'Safe',
-  'quality-warning': 'Quality Warning',
-  'quality-danger': 'Quality Danger',
-  'leak-warning': 'Leak Warning',
-  critical: 'Critical',
+  SAFE_WATER: 'Safe water',
+  BAD_WATER: 'Bad water',
+  LEAK_DETECTED: 'Leak detected',
+  CRITICAL_CONDITION: 'Critical condition',
 } as const;
 
 function formatCorrelation(value: number): string {
@@ -72,22 +71,37 @@ export default function SensorInsights({ data }: Props) {
           </p>
         </div>
         <div className="rounded-lg border border-border p-3">
-          <p className="text-xs text-muted-foreground">pH vs Flow</p>
+          <p className="text-xs text-muted-foreground">pH vs TDS</p>
           <p className="text-sm font-semibold text-foreground mt-1">
-            {formatCorrelation(correlation.pHVsFlowRate)} ({correlationStrength(correlation.pHVsFlowRate)})
+            {formatCorrelation(correlation.pHVsTDS)} ({correlationStrength(correlation.pHVsTDS)})
           </p>
         </div>
         <div className="rounded-lg border border-border p-3">
-          <p className="text-xs text-muted-foreground">Turbidity vs Flow</p>
+          <p className="text-xs text-muted-foreground">Turbidity vs TDS</p>
           <p className="text-sm font-semibold text-foreground mt-1">
-            {formatCorrelation(correlation.turbidityVsFlowRate)} ({correlationStrength(correlation.turbidityVsFlowRate)})
+            {formatCorrelation(correlation.turbidityVsTDS)} ({correlationStrength(correlation.turbidityVsTDS)})
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+        <div className="rounded-lg border border-border p-3">
+          <p className="text-xs text-muted-foreground">Flow vs Turbidity</p>
+          <p className="text-sm font-semibold text-foreground mt-1">
+            {formatCorrelation(correlation.flowVsTurbidity)} ({correlationStrength(correlation.flowVsTurbidity)})
+          </p>
+        </div>
+        <div className="rounded-lg border border-border p-3">
+          <p className="text-xs text-muted-foreground">Flow vs TDS</p>
+          <p className="text-sm font-semibold text-foreground mt-1">
+            {formatCorrelation(correlation.flowVsTDS)} ({correlationStrength(correlation.flowVsTDS)})
           </p>
         </div>
       </div>
 
       <div className="rounded-lg border border-border p-3">
         <p className="text-xs text-muted-foreground mb-2">Class Distribution (last 120 readings)</p>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
           {(Object.keys(labelText) as Array<keyof typeof labelText>).map(key => (
             <div key={key} className="bg-muted/50 rounded-md px-2 py-1.5">
               <span className="text-muted-foreground">{labelText[key]}:</span>{' '}
