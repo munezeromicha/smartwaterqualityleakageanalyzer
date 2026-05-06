@@ -21,7 +21,7 @@ This project proposes a **Smart Water Quality and Leakage Analyzer**: an IoT-bas
     icon: Target,
     content: `The project is designed to achieve:
 
-• **Continuous monitoring** of water quality (pH, turbidity, TDS, flow)
+• **Continuous monitoring** of water quality (pH, turbidity, flow)
 • **Early detection** of water contamination
 • **Detection of water leakage** in pipelines
 • **Reduction of non-revenue water** losses
@@ -44,8 +44,6 @@ This project proposes a **Smart Water Quality and Leakage Analyzer**: an IoT-bas
 **pH Sensor (e.g. DFRobot pH Kit)** — 80,000–120,000 RWF. Measures acidity/alkalinity; detects chemical contamination; ensures pH within safe limits (e.g. 6.5–8.5).
 
 **Turbidity Sensor (e.g. SEN0189)** — 20,000–35,000 RWF. Measures cloudiness/clarity (NTU); detects dirty or suspended particles.
-
-**TDS Sensor (e.g. TDS Meter v1.0)** — 25,000–45,000 RWF. Measures dissolved solids (ppm); helps detect salinity/contamination above safe limits (e.g. > 500 ppm).
 
 **Water Flow Sensor (e.g. YF-S201)** — 10,000–20,000 RWF per unit. Monitors flow rate; detects abnormal flow indicating leakage.
 
@@ -104,11 +102,9 @@ const sections = [
     icon: Droplets,
     content: `**pH Sensor** — Measures hydrogen ion concentration (0-14 scale). Safe municipal water: 6.5–8.5 pH. Uses glass electrode with Ag/AgCl reference.
 
-  **Turbidity Sensor** — Measures water clarity in NTU (Nephelometric Turbidity Units). Safe limit for municipal water is typically ≤ 5 NTU.
+  **Turbidity Sensor** — Measures water clarity in NTU (Nephelometric Turbidity Units). The browser keeps the raw ADC reading and converts it to a clarity score using the calibration references.
 
-  **TDS Sensor** — Measures total dissolved solids (ppm). Safe operating limit in this project: ≤ 500 ppm.
-
-  **Flow Rate Sensor** — Measures flow in L/s. Detects abnormal spikes indicating leakage/pipe bursts. Uses Hall-effect turbine flow sensor.
+  **Flow Rate Sensor** — Measures water velocity in L/min. Detects abnormal spikes indicating pipe bursts. Uses Hall-effect turbine flow sensor.
 
   **Sensor ID** — The Arduino packet includes a device identifier so each reading can be traced back to its source.`,
   },
@@ -119,51 +115,19 @@ const sections = [
   - Timestamp (UTC)
   - Sensor ID
   - pH value (float)
-  - Turbidity (float, NTU)
-  - TDS (float, ppm)
-  - Flow rate (float, L/s)
+  - Turbidity (float, NTU/raw ADC)
+  - Flow rate (float, L/min)
 
   Data is buffered locally on the microcontroller (ESP32/Arduino) and transmitted as serial packets. The browser stores each packet in IndexedDB with a synchronized timestamp so it can be replayed in the chart and retained across refreshes.
 
   **Calibration and conversion formulas**
 
-  Raw ADC (ESP32 12-bit):
-  - ADC to voltage: voltage = rawADC * (3.3 / 4095.0)
-
-  pH (linear calibrated model used in firmware):
-  - voltagePH = phRaw * (3.3 / 4095.0)
-  - pH = PH_SLOPE * voltagePH + PH_INTERCEPT
-    - PH_SLOPE = -5.7
-    - PH_INTERCEPT = 21.34
-
-  Turbidity (NTU polynomial used in firmware):
-  - voltageTurb = turbidityRaw * (3.3 / 4095.0)
-  - turbidityNTU = (-1120.4 * voltageTurb^2) + (5742.3 * voltageTurb) - 4352.9
-  - clamp: if turbidityNTU < 0, set to 0
-
-  TDS (ppm polynomial used in firmware):
-  - voltageTDS = tdsRaw * (3.3 / 4095.0)
-  - TDSppm = (133.42 * voltageTDS^3 - 255.86 * voltageTDS^2 + 857.39 * voltageTDS) * 0.5
-
-  Flow (L/s used in firmware):
-  - flowRateLS = pulseCount / (7.5 * 60.0) measured over 1 second
-
-  Classification rules (point-level labels):
-  - badWater = (pH < 6.5) OR (pH > 8.5) OR (turbidityNTU > 5) OR (TDSppm > 500)
-  - leak = (flowRateLS > 0.05)
-  - SAFE_WATER: !badWater AND !leak
-  - BAD_WATER: badWater AND !leak
-  - LEAK_DETECTED: !badWater AND leak
-  - CRITICAL_CONDITION: badWater AND leak
-
-  Normalization for dashboard percentages (0–100% per sensor):
-  - pH score: mapped to 0–100% using safe range 6.5–8.5 and warning range 6.0–9.0 (piecewise linear).
-  - turbidity% = clamp((10 - turbidityNTU) / (10 - 5) * 100) where safeMax=5 NTU and warningMax=10 NTU
-  - tds% = clamp((800 - TDSppm) / (800 - 500) * 100) where safeMax=500 ppm and warningMax=800 ppm
-  - flow% = clamp((0.10 - flowRateLS) / (0.10 - 0.05) * 100) where leakThreshold=0.05 L/s and warningMax=0.10 L/s
-
-  Correlation math (for understanding sensor relationship before classification):
-  - Pearson correlation coefficient (r) computed on recent time-window pairs (e.g., pH vs turbidityNTU, turbidityNTU vs TDSppm).`,
+  - pH voltage conversion: voltagePH = rawADC * (3.3 / 4095.0)
+  - pH formula: pH = 7 + ((2.5 - voltagePH) / 0.18)
+  - Turbidity clarity percentage: ((rawADC - 3000) / (3400 - 3000)) * 100, clamped to 0-100
+  - Flow rate: flowRate = pulseCount / 7.5 measured over 1 second
+  - Leak detection: flowRate > 3.0 L/min
+  - Water safety normalization for charting: pH, turbidity, and flow are mapped to a 0-100 score so they can share a single line chart cleanly.`,
   },
   {
     title: 'AI Prediction Module (planned)',
@@ -197,14 +161,11 @@ const prismaSchema = `// IndexedDB store: sensor_readings
   sourceId: string,          // arduino-node-01
   timestamp: string,         // ISO timestamp for time-series alignment
   pH: number,
-  turbidityNTU: number,
-  tdsPPM: number,
-  flowLS: number,
+  turbidity: number,
+  flowRate: number,
   leakDetected: boolean,
   valveStatus: "open" | "closed",
-  waterStatus: "safe" | "warning" | "danger",
-  firmwareClassification?: "SAFE_WATER" | "BAD_WATER" | "LEAK_DETECTED" | "CRITICAL_CONDITION",
-  sampleTimeMs?: number
+  waterStatus: "safe" | "warning" | "danger"
 }
 
 // Notes:
@@ -220,7 +181,7 @@ const pythonML = `# ml_service.py — Future ML Service Stub
 const budgetRows = [
   { component: 'ESP32', qty: 1, price: '30,000' },
   { component: 'pH Sensor', qty: 1, price: '100,000' },
-  { component: 'TDS Sensor', qty: 1, price: '35,000' },
+  { component: 'Optional TDS Sensor (future)', qty: 1, price: '35,000' },
   { component: 'Turbidity Sensor', qty: 1, price: '30,000' },
   { component: 'Flow Sensors', qty: 2, price: '30,000' },
   { component: 'Solenoid Valve', qty: 1, price: '30,000' },

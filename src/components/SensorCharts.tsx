@@ -1,26 +1,29 @@
 import { SensorReading } from '@/lib/sensorData';
 import { getNormalizedChartSeries } from '@/lib/sensorData';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 interface Props {
   data: SensorReading[];
 }
 
-// Bold, high-contrast palette for clear multi-line separation
 const chartColors = {
-  pH: '#2563EB', // blue-600
-  turbidity: '#16A34A', // green-600
-  tds: '#7C3AED', // violet-600
-  flow: '#F97316', // orange-500
+  pH: '#0ea5e9',
+  turbidity: '#14b8a6',
+  flowRate: '#f59e0b',
 };
 
 export default function SensorCharts({ data }: Props) {
+  const [selectedMetric, setSelectedMetric] = useState<'all' | 'pH' | 'turbidity' | 'flowRate'>('all');
+
   const chartData = useMemo(() =>
     data.slice(-60).map(reading => ({
       time: reading.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       ...getNormalizedChartSeries(reading),
     })), [data]);
+
+  const metrics = ['pH', 'turbidity', 'flowRate'] as const;
+  const labels = { pH: 'pH Stability', turbidity: 'Turbidity Clarity', flowRate: 'Flow Safety' };
 
   if (data.length === 0) {
     return (
@@ -33,13 +36,36 @@ export default function SensorCharts({ data }: Props) {
     );
   }
 
+  const chartTitle = {
+    pH: 'pH Stability Score',
+    turbidity: 'Turbidity Clarity Score',
+    flowRate: 'Flow Safety Score',
+  };
+
   return (
     <div className="glass-card rounded-xl p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h3 className="text-lg font-semibold text-foreground">Historical Trends</h3>
+        <div className="flex gap-1.5">
+          <button
+            onClick={() => setSelectedMetric('all')}
+            className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${selectedMetric === 'all' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
+          >
+            All
+          </button>
+          {metrics.map(m => (
+            <button
+              key={m}
+              onClick={() => setSelectedMetric(m)}
+              className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${selectedMetric === m ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
+            >
+              {labels[m]}
+            </button>
+          ))}
+        </div>
       </div>
       <p className="text-xs text-muted-foreground mb-3">
-        Each sensor is normalized to a 0–100% health score so all four sensors can share one time-series chart. Raw values remain available in the tooltip.
+        Normalized scores use the live calibration rules documented in the project notes. Raw values remain available in the tooltip.
       </p>
       <div className="h-72">
         <ResponsiveContainer width="100%" height="100%">
@@ -57,74 +83,38 @@ export default function SensorCharts({ data }: Props) {
               formatter={(value: number, name: string, props) => {
                 const payload = props.payload as {
                   pH?: number;
-                  turbidityNTU?: number;
-                  tdsPPM?: number;
-                  flowLS?: number;
+                  turbidity?: number;
+                  flowRate?: number;
                   pHScore?: number;
                   turbidityClarity?: number;
-                  tdsSafety?: number | null;
                   flowSafety?: number;
                 };
 
                 if (name === 'pHScore') {
-                  return [`${Math.round(value)}%`, `pH stability (${payload.pH?.toFixed(2)} pH)`];
+                  return [`${Math.round(value)} / 100`, `pH stability (${payload.pH?.toFixed(2)} pH)`];
                 }
 
                 if (name === 'turbidityClarity') {
-                  return [`${Math.round(value)}%`, `Turbidity clarity (${(payload.turbidityNTU ?? 0).toFixed(2)} NTU)`];
-                }
-
-                if (name === 'tdsSafety') {
-                  if (payload.tdsSafety === null) {
-                    return ['N/A', `TDS safety (no signal)`];
-                  }
-                  return [`${Math.round(value)}%`, `TDS safety (${Math.round(payload.tdsPPM ?? 0)} ppm)`];
+                  return [`${Math.round(value)} / 100`, `Turbidity clarity (${Math.round(payload.turbidity ?? 0)} raw)`];
                 }
 
                 if (name === 'flowSafety') {
-                  return [`${Math.round(value)}%`, `Flow safety (${(payload.flowLS ?? 0).toFixed(3)} L/s)`];
+                  return [`${Math.round(value)} / 100`, `Flow safety (${(payload.flowRate ?? 0).toFixed(2)} L/min)`];
                 }
 
                 return [value, name];
               }}
             />
             <Legend />
-            <Line
-              type="monotone"
-              dataKey="pHScore"
-              stroke={chartColors.pH}
-              strokeWidth={3}
-              dot={false}
-              activeDot={{ r: 5 }}
-              name="pH (%)"
-            />
-            <Line
-              type="monotone"
-              dataKey="turbidityClarity"
-              stroke={chartColors.turbidity}
-              strokeWidth={3}
-              dot={false}
-              activeDot={{ r: 5 }}
-              name="Turbidity (%)"
-            />
-            <Line
-              type="monotone"
-              dataKey="tdsSafety"
-              stroke={chartColors.tds}
-              strokeWidth={3}
-              dot={false}
-              activeDot={{ r: 5 }}
-              name="TDS (%)"
-            />
-            <Line
-              type="monotone"
-              dataKey="flowSafety"
-              stroke={chartColors.flow}
-              strokeWidth={3}
-              dot={false}
-              activeDot={{ r: 5 }}
-              name="Flow (%)"
-            />
+            {(selectedMetric === 'all' || selectedMetric === 'pH') && (
+              <Line type="monotone" dataKey="pHScore" stroke={chartColors.pH} strokeWidth={2} dot={false} name={chartTitle.pH} />
+            )}
+            {(selectedMetric === 'all' || selectedMetric === 'turbidity') && (
+              <Line type="monotone" dataKey="turbidityClarity" stroke={chartColors.turbidity} strokeWidth={2} dot={false} name={chartTitle.turbidity} />
+            )}
+            {(selectedMetric === 'all' || selectedMetric === 'flowRate') && (
+              <Line type="monotone" dataKey="flowSafety" stroke={chartColors.flowRate} strokeWidth={2} dot={false} name={chartTitle.flowRate} />
+            )}
           </LineChart>
         </ResponsiveContainer>
       </div>

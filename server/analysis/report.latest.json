@@ -1,0 +1,381 @@
+{
+  "generated_at_utc": "2026-04-23T07:30:17.029236+00:00",
+  "row_count_source": 50000,
+  "row_count_after_cleaning": 42406,
+  "row_count_after_augmentation": 84812,
+  "augmentation_multiplier": 2.0,
+  "summary_statistics": {
+    "flow_l_s": {
+      "count": 84812.0,
+      "mean": 0.06019019596283544,
+      "std": 0.06844214823223468,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0344,
+      "75%": 0.104,
+      "max": 0.2
+    },
+    "turbidity_ntu": {
+      "count": 84812.0,
+      "mean": 3.6792813516955145,
+      "std": 3.093398053493099,
+      "min": 0.0,
+      "25%": 1.45,
+      "50%": 2.2,
+      "75%": 5.79,
+      "max": 12.71
+    },
+    "tds_ppm": {
+      "count": 84812.0,
+      "mean": 326.7700089609961,
+      "std": 187.05192105231743,
+      "min": 66.0,
+      "25%": 192.0,
+      "50%": 237.0,
+      "75%": 455.0,
+      "max": 879.0
+    },
+    "ph_value": {
+      "count": 84812.0,
+      "mean": 6.962728151676648,
+      "std": 0.3284768108235179,
+      "min": 6.17,
+      "25%": 6.81,
+      "50%": 7.02,
+      "75%": 7.19,
+      "max": 7.86
+    }
+  },
+  "group_statistics_by_class": {
+    "('flow_l_s', 'count')": {
+      "BAD_WATER": 17414,
+      "CRITICAL_CONDITION": 17970,
+      "LEAK_DETECTED": 28646,
+      "SAFE_WATER": 20782
+    },
+    "('flow_l_s', 'mean')": {
+      "BAD_WATER": 0.0096,
+      "CRITICAL_CONDITION": 0.1029,
+      "LEAK_DETECTED": 0.1006,
+      "SAFE_WATER": 0.01
+    },
+    "('flow_l_s', 'std')": {
+      "BAD_WATER": 0.0151,
+      "CRITICAL_CONDITION": 0.0637,
+      "LEAK_DETECTED": 0.0697,
+      "SAFE_WATER": 0.0151
+    },
+    "('flow_l_s', 'min')": {
+      "BAD_WATER": 0.0,
+      "CRITICAL_CONDITION": 0.0,
+      "LEAK_DETECTED": 0.0,
+      "SAFE_WATER": 0.0
+    },
+    "('flow_l_s', 'max')": {
+      "BAD_WATER": 0.05,
+      "CRITICAL_CONDITION": 0.2,
+      "LEAK_DETECTED": 0.2,
+      "SAFE_WATER": 0.05
+    },
+    "('turbidity_ntu', 'count')": {
+      "BAD_WATER": 17414,
+      "CRITICAL_CONDITION": 17970,
+      "LEAK_DETECTED": 28646,
+      "SAFE_WATER": 20782
+    },
+    "('turbidity_ntu', 'mean')": {
+      "BAD_WATER": 6.2568,
+      "CRITICAL_CONDITION": 6.9075,
+      "LEAK_DETECTED": 1.7895,
+      "SAFE_WATER": 1.3329
+    },
+    "('turbidity_ntu', 'std')": {
+      "BAD_WATER": 3.1143,
+      "CRITICAL_CONDITION": 2.4878,
+      "LEAK_DETECTED": 0.5515,
+      "SAFE_WATER": 0.3845
+    },
+    "('turbidity_ntu', 'min')": {
+      "BAD_WATER": 1.45,
+      "CRITICAL_CONDITION": 1.49,
+      "LEAK_DETECTED": 0.0,
+      "SAFE_WATER": 0.0
+    },
+    "('turbidity_ntu', 'max')": {
+      "BAD_WATER": 12.71,
+      "CRITICAL_CONDITION": 12.71,
+      "LEAK_DETECTED": 3.54,
+      "SAFE_WATER": 2.6
+    },
+    "('tds_ppm', 'count')": {
+      "BAD_WATER": 17414,
+      "CRITICAL_CONDITION": 17970,
+      "LEAK_DETECTED": 28646,
+      "SAFE_WATER": 20782
+    },
+    "('tds_ppm', 'mean')": {
+      "BAD_WATER": 450.9404,
+      "CRITICAL_CONDITION": 555.2431,
+      "LEAK_DETECTED": 209.4334,
+      "SAFE_WATER": 186.9018
+    },
+    "('tds_ppm', 'std')": {
+      "BAD_WATER": 146.7794,
+      "CRITICAL_CONDITION": 169.3423,
+      "LEAK_DETECTED": 38.988,
+      "SAFE_WATER": 35.3279
+    },
+    "('tds_ppm', 'min')": {
+      "BAD_WATER": 112.0,
+      "CRITICAL_CONDITION": 148.0,
+      "LEAK_DETECTED": 66.0,
+      "SAFE_WATER": 71.0
+    },
+    "('tds_ppm', 'max')": {
+      "BAD_WATER": 874.0,
+      "CRITICAL_CONDITION": 879.0,
+      "LEAK_DETECTED": 348.0,
+      "SAFE_WATER": 327.0
+    },
+    "('ph_value', 'count')": {
+      "BAD_WATER": 17414,
+      "CRITICAL_CONDITION": 17970,
+      "LEAK_DETECTED": 28646,
+      "SAFE_WATER": 20782
+    },
+    "('ph_value', 'mean')": {
+      "BAD_WATER": 6.7763,
+      "CRITICAL_CONDITION": 6.6301,
+      "LEAK_DETECTED": 7.1537,
+      "SAFE_WATER": 7.1433
+    },
+    "('ph_value', 'std')": {
+      "BAD_WATER": 0.2894,
+      "CRITICAL_CONDITION": 0.2989,
+      "LEAK_DETECTED": 0.1728,
+      "SAFE_WATER": 0.21
+    },
+    "('ph_value', 'min')": {
+      "BAD_WATER": 6.17,
+      "CRITICAL_CONDITION": 6.17,
+      "LEAK_DETECTED": 6.55,
+      "SAFE_WATER": 6.56
+    },
+    "('ph_value', 'max')": {
+      "BAD_WATER": 7.47,
+      "CRITICAL_CONDITION": 7.46,
+      "LEAK_DETECTED": 7.82,
+      "SAFE_WATER": 7.86
+    }
+  },
+  "correlation_matrix": {
+    "flow_l_s": {
+      "flow_l_s": 1.0,
+      "turbidity_ntu": 0.0067,
+      "tds_ppm": 0.0573,
+      "ph_value": -0.0049
+    },
+    "turbidity_ntu": {
+      "flow_l_s": 0.0067,
+      "turbidity_ntu": 1.0,
+      "tds_ppm": 0.8801,
+      "ph_value": -0.4747
+    },
+    "tds_ppm": {
+      "flow_l_s": 0.0573,
+      "turbidity_ntu": 0.8801,
+      "tds_ppm": 1.0,
+      "ph_value": -0.5356
+    },
+    "ph_value": {
+      "flow_l_s": -0.0049,
+      "turbidity_ntu": -0.4747,
+      "tds_ppm": -0.5356,
+      "ph_value": 1.0
+    }
+  },
+  "outliers_removed": {
+    "flow_l_s": 0,
+    "turbidity_ntu": 1916,
+    "tds_ppm": 538,
+    "ph_value": 5704,
+    "total_rows_removed": 7594
+  },
+  "binary_indicators": {
+    "safe_water": "1 if classification == SAFE_WATER else 0",
+    "leak_label": "1 if leak_detected == true else 0",
+    "sensor_id_one_hot": "OneHotEncoder(sensor_id)"
+  },
+  "ml_results": {
+    "safe_water_prediction": {
+      "logistic_regression": {
+        "accuracy": 0.9506,
+        "confusion_matrix": [
+          [
+            15429,
+            579
+          ],
+          [
+            468,
+            4727
+          ]
+        ],
+        "classification_report": {
+          "0": {
+            "precision": 0.9705604831100207,
+            "recall": 0.9638305847076462,
+            "f1-score": 0.9671838269863657,
+            "support": 16008.0
+          },
+          "1": {
+            "precision": 0.8908782510365624,
+            "recall": 0.9099133782483156,
+            "f1-score": 0.9002952099800019,
+            "support": 5195.0
+          },
+          "accuracy": 0.9506201952553884,
+          "macro avg": {
+            "precision": 0.9307193670732916,
+            "recall": 0.9368719814779809,
+            "f1-score": 0.9337395184831838,
+            "support": 21203.0
+          },
+          "weighted avg": {
+            "precision": 0.9510373403650498,
+            "recall": 0.9506201952553884,
+            "f1-score": 0.9507952798303944,
+            "support": 21203.0
+          }
+        }
+      },
+      "random_forest": {
+        "accuracy": 0.9939,
+        "confusion_matrix": [
+          [
+            15934,
+            74
+          ],
+          [
+            56,
+            5139
+          ]
+        ],
+        "classification_report": {
+          "0": {
+            "precision": 0.9964978111319575,
+            "recall": 0.9953773113443278,
+            "f1-score": 0.9959372460778799,
+            "support": 16008.0
+          },
+          "1": {
+            "precision": 0.9858047189718012,
+            "recall": 0.9892204042348411,
+            "f1-score": 0.9875096079938509,
+            "support": 5195.0
+          },
+          "accuracy": 0.9938687921520539,
+          "macro avg": {
+            "precision": 0.9911512650518793,
+            "recall": 0.9922988577895845,
+            "f1-score": 0.9917234270358655,
+            "support": 21203.0
+          },
+          "weighted avg": {
+            "precision": 0.9938778699079791,
+            "recall": 0.9938687921520539,
+            "f1-score": 0.9938723694167221,
+            "support": 21203.0
+          }
+        }
+      }
+    },
+    "leak_prediction": {
+      "logistic_regression": {
+        "accuracy": 0.8641,
+        "confusion_matrix": [
+          [
+            8509,
+            1040
+          ],
+          [
+            1841,
+            9813
+          ]
+        ],
+        "classification_report": {
+          "0": {
+            "precision": 0.8221256038647343,
+            "recall": 0.8910880720494293,
+            "f1-score": 0.8552188552188552,
+            "support": 9549.0
+          },
+          "1": {
+            "precision": 0.9041739611167419,
+            "recall": 0.8420284880727648,
+            "f1-score": 0.8719953792153552,
+            "support": 11654.0
+          },
+          "accuracy": 0.8641230014620572,
+          "macro avg": {
+            "precision": 0.8631497824907381,
+            "recall": 0.866558280061097,
+            "f1-score": 0.8636071172171051,
+            "support": 21203.0
+          },
+          "weighted avg": {
+            "precision": 0.8672225974701154,
+            "recall": 0.8641230014620572,
+            "f1-score": 0.8644398904806205,
+            "support": 21203.0
+          }
+        }
+      },
+      "random_forest": {
+        "accuracy": 0.9945,
+        "confusion_matrix": [
+          [
+            9495,
+            54
+          ],
+          [
+            63,
+            11591
+          ]
+        ],
+        "classification_report": {
+          "0": {
+            "precision": 0.9934086629001884,
+            "recall": 0.9943449575871819,
+            "f1-score": 0.993876589731512,
+            "support": 9549.0
+          },
+          "1": {
+            "precision": 0.9953628166595105,
+            "recall": 0.9945941307705509,
+            "f1-score": 0.9949783252500107,
+            "support": 11654.0
+          },
+          "accuracy": 0.9944819129368485,
+          "macro avg": {
+            "precision": 0.9943857397798495,
+            "recall": 0.9944695441788665,
+            "f1-score": 0.9944274574907614,
+            "support": 21203.0
+          },
+          "weighted avg": {
+            "precision": 0.9944827424130469,
+            "recall": 0.9944819129368485,
+            "f1-score": 0.9944821467627144,
+            "support": 21203.0
+          }
+        }
+      }
+    }
+  },
+  "notes": [
+    "Augmentation uses bootstrap sampling WITH replacement, stratified by classification.",
+    "Outliers are removed via IQR on flow_l_s, turbidity_ntu, tds_ppm, ph_value.",
+    "Targets are binary: safe_water and leak_detected, per project request.",
+    "Models compared: LogisticRegression vs RandomForestClassifier."
+  ]
+}

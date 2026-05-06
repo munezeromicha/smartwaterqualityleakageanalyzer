@@ -59,7 +59,12 @@ export async function saveSensorReading(reading: SensorReading): Promise<SensorR
 }
 
 // Get recent sensor readings
-export async function getRecentReadings(limit: number = 500, offset: number = 0, sensorId?: string): Promise<SensorReading[]> {
+export async function getRecentReadings(
+  limit: number = 500,
+  offset: number = 0,
+  sensorId?: string,
+  liveOnly: boolean = false
+): Promise<SensorReading[]> {
   let query = `
     SELECT * FROM sensor_readings
   `;
@@ -69,9 +74,15 @@ export async function getRecentReadings(limit: number = 500, offset: number = 0,
   if (sensorId) {
     query += ` WHERE sensor_id = $1`;
     values.push(sensorId);
+  } else if (liveOnly) {
+    query += ` WHERE COALESCE((raw_payload->>'generated')::boolean, false) = false`;
   }
 
   if (sensorId) {
+    if (liveOnly) {
+      query += ` AND COALESCE((raw_payload->>'generated')::boolean, false) = false`;
+    }
+
     query += ` ORDER BY recorded_at DESC LIMIT $2 OFFSET $3;`;
     values.push(limit, offset);
   } else {
@@ -84,13 +95,18 @@ export async function getRecentReadings(limit: number = 500, offset: number = 0,
 }
 
 // Get reading count
-export async function getReadingCount(sensorId?: string): Promise<number> {
+export async function getReadingCount(sensorId?: string, liveOnly: boolean = false): Promise<number> {
   let query = 'SELECT COUNT(*) FROM sensor_readings';
   const values: Array<string> = [];
 
   if (sensorId) {
     query += ' WHERE sensor_id = $1';
     values.push(sensorId);
+    if (liveOnly) {
+      query += ` AND COALESCE((raw_payload->>'generated')::boolean, false) = false`;
+    }
+  } else if (liveOnly) {
+    query += ` WHERE COALESCE((raw_payload->>'generated')::boolean, false) = false`;
   }
 
   const result = await pool.query(query, values);

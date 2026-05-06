@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Droplets, LayoutDashboard, FileText, Menu, X, LogOut, Table } from 'lucide-react';
+import { Droplets, LayoutDashboard, FileText, Menu, X, LogOut, Table, Sigma } from 'lucide-react';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/contexts/AuthContext';
@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 const navItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/dashboard/readings', label: 'Readings', icon: Table },
+  { to: '/dashboard/analysis', label: 'Analysis', icon: Sigma },
   { to: '/documentation', label: 'Documentation', icon: FileText },
 ];
 

@@ -1,6 +1,8 @@
 import 'dotenv/config';
-import express, { Request, Response } from 'express';
+import express, { Request, Response, RequestHandler } from 'express';
 import cors from 'cors';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { z } from 'zod';
 import {
   testConnection,
@@ -14,6 +16,7 @@ import { SensorReading, ApiResponse } from './types';
 
 const app = express();
 const PORT = process.env.BACKEND_PORT || 4000;
+const analysisReportPath = path.resolve(process.cwd(), 'server', 'analysis', 'report.latest.json');
 
 // Middleware
 app.use(cors());
@@ -71,22 +74,23 @@ app.post('/api/readings', async (req: Request, res: Response<ApiResponse<SensorR
 });
 
 // GET /api/readings - Get recent readings
-app.get(
-  '/api/readings',
-  async (
-    req: Request<Record<string, never>, Record<string, never>, Record<string, never>, { limit?: string; offset?: string; sensor_id?: string }>,
-    res: Response<ApiResponse<SensorReading[]>>
-  ) => {
+type ReadingsQuery = { limit?: string; offset?: string; sensor_id?: string; live_only?: string };
+
+const getReadingsHandler: RequestHandler<Record<string, never>, ApiResponse<SensorReading[]>, Record<string, never>, ReadingsQuery> = async (
+  req,
+  res
+) => {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit, 10) : 500;
       const offset = req.query.offset ? parseInt(req.query.offset, 10) : 0;
       const sensorId = req.query.sensor_id;
+      const liveOnly = req.query.live_only === '1' || req.query.live_only === 'true';
 
-      if (limit < 1 || limit > 10000) {
+      if (limit < 1 || limit > 100000) {
         res.status(400).json({
           success: false,
           error: 'Invalid limit',
-          message: 'Limit must be between 1 and 10000',
+          message: 'Limit must be between 1 and 100000',
         });
         return;
       }
@@ -100,7 +104,7 @@ app.get(
         return;
       }
 
-      const readings = await getRecentReadings(limit, offset, sensorId);
+      const readings = await getRecentReadings(limit, offset, sensorId, liveOnly);
       res.json({
         success: true,
         data: readings,
@@ -114,19 +118,23 @@ app.get(
         message: error instanceof Error ? error.message : 'Unknown error',
       });
     }
-  }
-);
+  };
+
+app.get('/api/readings', getReadingsHandler);
 
 // GET /api/readings/count - Get reading count
-app.get(
-  '/api/readings/count',
-  async (
-    req: Request<Record<string, never>, Record<string, never>, Record<string, never>, { sensor_id?: string }>,
-    res: Response<ApiResponse<{ count: number }>>
-  ) => {
+type ReadingsCountQuery = { sensor_id?: string; live_only?: string };
+
+const getReadingsCountHandler: RequestHandler<
+  Record<string, never>,
+  ApiResponse<{ count: number }>,
+  Record<string, never>,
+  ReadingsCountQuery
+> = async (req, res) => {
     try {
       const sensorId = req.query.sensor_id;
-      const count = await getReadingCount(sensorId);
+      const liveOnly = req.query.live_only === '1' || req.query.live_only === 'true';
+      const count = await getReadingCount(sensorId, liveOnly);
       res.json({
         success: true,
         data: { count },
@@ -139,8 +147,9 @@ app.get(
         message: error instanceof Error ? error.message : 'Unknown error',
       });
     }
-  }
-);
+  };
+
+app.get('/api/readings/count', getReadingsCountHandler);
 
 // DELETE /api/readings - Clear all readings
 app.delete('/api/readings', async (req: Request, res: Response<ApiResponse<null>>) => {
@@ -156,6 +165,26 @@ app.delete('/api/readings', async (req: Request, res: Response<ApiResponse<null>
       success: false,
       error: 'Failed to clear readings',
       message: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
+});
+
+// =========================
+// Python analysis integration (backend implementation)
+// =========================
+
+// GET /api/analysis/latest - return last generated Python analysis report (if available)
+app.get('/api/analysis/latest', async (req: Request, res: Response<ApiResponse<Record<string, unknown>>>) => {
+  try {
+    const raw = await fs.readFile(analysisReportPath, 'utf8');
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    res.json({ success: true, data: parsed });
+  } catch (error) {
+    res.status(404).json({
+      success: false,
+      error: 'No analysis report found',
+      message:
+        'Run the Python analysis first (server/analysis/analyze.py) to generate server/analysis/report.latest.json.',
     });
   }
 });
