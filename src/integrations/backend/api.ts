@@ -200,3 +200,20 @@ export async function clearReadingsFromBackend(): Promise<void> {
     console.error('Error clearing readings from backend:', error);
   }
 }
+
+export async function runLatestAnalysisOnBackend(): Promise<void> {
+  const response = await fetch(`${API_URL}/analysis/run`, { method: 'POST' });
+  const json = (await response.json()) as ApiResponse<{ started: boolean; running: boolean }>;
+  if (!response.ok || !json.success) {
+    throw new Error(json.message || `Failed to start analysis: ${response.status}`);
+  }
+}
+
+export async function fetchLatestAnalysisReport(): Promise<Record<string, unknown> | null> {
+  const response = await fetch(`${API_URL}/analysis/latest`);
+  if (!response.ok) {
+    return null;
+  }
+  const json = (await response.json()) as ApiResponse<Record<string, unknown>>;
+  return json.success ? (json.data ?? null) : null;
+}

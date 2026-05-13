@@ -183,6 +183,8 @@ export function useSensorData() {
 
     portRef.current = null;
     setConnected(false);
+    // Drop the live tail so downstream UI (e.g. pipeline) does not keep “running” on a stale reading.
+    setCurrentReading(null);
   }, []);
 
   const connect = useCallback(async () => {

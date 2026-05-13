@@ -3,6 +3,7 @@ import SensorCharts from '@/components/SensorCharts';
 import LeakDetectionPanel from '@/components/LeakDetectionPanel';
 import AlertPanel from '@/components/AlertPanel';
 import SensorInsights from '@/components/SensorInsights';
+import ProcessingPipelinePanel from '@/components/ProcessingPipelinePanel';
 import { useSensorData } from '@/hooks/useSensorData';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
@@ -74,6 +75,8 @@ const Index = () => {
             </Button>
           </div>
         </div>
+
+        <ProcessingPipelinePanel liveReading={currentReading} liveConnected={connected} />
 
         {!currentReading ? (
           <div className="glass-card rounded-xl p-8 text-center">

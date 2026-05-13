@@ -3,6 +3,7 @@ import express, { Request, Response, RequestHandler } from 'express';
 import cors from 'cors';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { z } from 'zod';
 import {
   testConnection,
@@ -17,6 +18,8 @@ import { SensorReading, ApiResponse } from './types';
 const app = express();
 const PORT = process.env.BACKEND_PORT || 4000;
 const analysisReportPath = path.resolve(process.cwd(), 'server', 'analysis', 'report.latest.json');
+const analysisScriptPath = path.resolve(process.cwd(), 'server', 'analysis', 'analyze.py');
+let analysisRunning = false;
 
 // Middleware
 app.use(cors());
@@ -188,6 +191,58 @@ app.get('/api/analysis/latest', async (req: Request, res: Response<ApiResponse<R
     });
   }
 });
+
+// POST /api/analysis/run - run Python analysis now (writes report.latest.json)
+app.post('/api/analysis/run', async (req: Request, res: Response<ApiResponse<{ started: boolean; running: boolean; exitCode?: number }>>) => {
+  try {
+    if (analysisRunning) {
+      res.status(202).json({
+        success: true,
+        data: { started: false, running: true },
+        message: 'Analysis is already running',
+      });
+      return;
+    }
+
+    analysisRunning = true;
+
+    const pythonCmd = process.env.PYTHON_ANALYSIS_CMD || 'python';
+    const child = spawn(pythonCmd, [analysisScriptPath], {
+      cwd: process.cwd(),
+      env: process.env,
+    });
+
+    child.stdout.on('data', (buf) => {
+      const text = buf.toString('utf8');
+      if (text.trim()) console.log(`[analysis] ${text.trimEnd()}`);
+    });
+
+    child.stderr.on('data', (buf) => {
+      const text = buf.toString('utf8');
+      if (text.trim()) console.error(`[analysis] ${text.trimEnd()}`);
+    });
+
+    child.on('close', (code) => {
+      analysisRunning = false;
+      console.log(`[analysis] Finished with exit code ${code ?? -1}`);
+    });
+
+    res.status(202).json({
+      success: true,
+      data: { started: true, running: true },
+      message: 'Analysis started',
+    });
+  } catch (error) {
+    analysisRunning = false;
+    res.status(500).json({
+      success: false,
+      error: 'Failed to start analysis',
+      message: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
+});
+
+console.log('✅ Analysis run endpoint enabled at POST /api/analysis/run');
 
 // Start server
 const server = app.listen(PORT, async () => {

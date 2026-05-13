@@ -19,6 +19,8 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.ensemble import RandomForestClassifier
 
 
+import utils.transport
+import utils.session
 # =========================
 # Config
 # =========================
@@ -218,6 +220,65 @@ def rule_classification(bad: pd.Series, leak: pd.Series) -> pd.Series:
     out = np.where(~bad & ~leak, "SAFE_WATER", np.where(bad & ~leak, "BAD_WATER", np.where(~bad & leak, "LEAK_DETECTED", "CRITICAL_CONDITION")))
     return pd.Series(out)
 
+
+def quality_use_recommendation(row: pd.Series) -> Dict[str, Any]:
+    """
+    Human-friendly water use decision.
+    NOTE: This is a simple, explainable rule layer for the dashboard.
+    """
+    ph = float(row["ph_value"])
+    turb = float(row["turbidity_ntu"])
+    tds = float(row["tds_ppm"])
+    leak = bool(row.get("leak_pred", False))
+    safe = bool(row.get("safe_pred", False))
+
+    reasons: List[str] = []
+
+    # Infrastructure always wins
+    if leak:
+        return {
+            "use": "DO_NOT_USE",
+            "label": "Leakage detected",
+            "why": ["Leak probability indicates leakage risk. Avoid use until fixed."],
+        }
+
+    # Chemistry gates
+    if not safe:
+        if ph < PH_MIN or ph > PH_MAX:
+            reasons.append(f"pH out of range ({PH_MIN}–{PH_MAX})")
+        if turb > TURBIDITY_MAX_NTU:
+            reasons.append(f"Turbidity too high (> {TURBIDITY_MAX_NTU} NTU)")
+        if tds > TDS_MAX_PPM:
+            reasons.append(f"TDS too high (> {TDS_MAX_PPM} ppm)")
+        return {
+            "use": "DO_NOT_DRINK",
+            "label": "Not safe to drink",
+            "why": reasons or ["Water chemistry is predicted unsafe."],
+        }
+
+    # If safe: distinguish drinking vs cooking/other (stricter drink rules)
+    drink_turb_max = float(os.getenv("RULE_TURBIDITY_DRINK_MAX_NTU", "1"))
+    drink_tds_max = float(os.getenv("RULE_TDS_DRINK_MAX_PPM", "300"))
+    drink_ph_min = float(os.getenv("RULE_PH_DRINK_MIN", str(PH_MIN)))
+    drink_ph_max = float(os.getenv("RULE_PH_DRINK_MAX", str(PH_MAX)))
+
+    drink_ok = (drink_ph_min <= ph <= drink_ph_max) and (turb <= drink_turb_max) and (tds <= drink_tds_max)
+    if drink_ok:
+        return {
+            "use": "DRINK",
+            "label": "Safe to drink",
+            "why": [
+                f"Within drink limits: pH {drink_ph_min}–{drink_ph_max}, turbidity ≤ {drink_turb_max} NTU, TDS ≤ {drink_tds_max} ppm.",
+            ],
+        }
+
+    return {
+        "use": "COOK_OR_WASH",
+        "label": "Safe (cooking/washing) — drink with caution",
+        "why": [
+            "Predicted safe water, but not within stricter drink limits (turbidity/TDS).",
+        ],
+    }
 
 def decision_table() -> List[Dict[str, str]]:
     return [
@@ -435,6 +496,7 @@ def build_decision_logic(df_clean: pd.DataFrame, ml_results: Dict[str, Any]) -> 
             "leak_pred": bool(leak_pred[i]),
             "disagrees_with_stored": bool(ml_cls != str(recent.iloc[i]["classification"])),
         }
+        row["quality_use"] = quality_use_recommendation(pd.Series(row))
         rows.append(row)
 
     return {
